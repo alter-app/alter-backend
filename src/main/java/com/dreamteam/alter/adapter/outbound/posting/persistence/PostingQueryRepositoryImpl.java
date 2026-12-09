@@ -81,8 +81,7 @@ public class PostingQueryRepositoryImpl implements PostingQueryRepository {
                 businessTypeIn(qWorkspace, filter.getBusinessTypeIds()),
                 gtePayAmount(qPosting, filter.getMinPayAmount()),
                 ltePayAmount(qPosting, filter.getMaxPayAmount()),
-                gteStartTime(qPostingSchedule, filter.getStartTime()),
-                lteEndTime(qPostingSchedule, filter.getEndTime()),
+                scheduleTimeWithin(qPostingSchedule, filter.getStartTime(), filter.getEndTime()),
                 workingDaysIn(qPostingSchedule, filter.getWorkingDays()),
                 containsSearchKeyword(qPosting, qWorkspace, filter.getSearchKeyword())
             )
@@ -132,8 +131,7 @@ public class PostingQueryRepositoryImpl implements PostingQueryRepository {
                 businessTypeIn(qWorkspace, filter.getBusinessTypeIds()),
                 gtePayAmount(qPosting, filter.getMinPayAmount()),
                 ltePayAmount(qPosting, filter.getMaxPayAmount()),
-                gteStartTime(qPostingSchedule, filter.getStartTime()),
-                lteEndTime(qPostingSchedule, filter.getEndTime()),
+                scheduleTimeWithin(qPostingSchedule, filter.getStartTime(), filter.getEndTime()),
                 workingDaysIn(qPostingSchedule, filter.getWorkingDays()),
                 containsSearchKeyword(qPosting, qWorkspace, filter.getSearchKeyword())
             )
@@ -541,6 +539,32 @@ public class PostingQueryRepositoryImpl implements PostingQueryRepository {
 
     private BooleanExpression ltePayAmount(QPosting qPosting, Integer maxPayAmount) {
         return maxPayAmount != null ? qPosting.payAmount.loe(maxPayAmount) : null;
+    }
+
+    /**
+     * 근무 일정이 필터 시간대 안에 모두 들어가는지 본다. 종료가 시작보다 이른 일정은 다음 날 종료다.
+     * 필터도 시작이 종료보다 늦으면 다음 날로 넘어가는 야간 시간대로 본다.
+     * 한쪽만 보내면 시작은 "이후 시작", 종료는 "이전 종료"로 시각만 비교한다.
+     */
+    private BooleanExpression scheduleTimeWithin(QPostingSchedule schedule, java.time.LocalTime startTime, java.time.LocalTime endTime) {
+        if (startTime == null) {
+            return lteEndTime(schedule, endTime);
+        }
+        if (endTime == null) {
+            return gteStartTime(schedule, startTime);
+        }
+
+        BooleanExpression sameDaySchedule = schedule.startTime.lt(schedule.endTime);
+        BooleanExpression startsInWindow = schedule.startTime.goe(startTime);
+        BooleanExpression endsInWindow = schedule.endTime.loe(endTime);
+
+        if (startTime.isBefore(endTime)) {
+            return sameDaySchedule.and(startsInWindow).and(endsInWindow);
+        }
+
+        BooleanExpression overnightScheduleInWindow = sameDaySchedule.not().and(startsInWindow).and(endsInWindow);
+        BooleanExpression sameDayScheduleInWindow = sameDaySchedule.and(startsInWindow.or(endsInWindow));
+        return overnightScheduleInWindow.or(sameDayScheduleInWindow);
     }
 
     private BooleanExpression gteStartTime(QPostingSchedule qPostingSchedule, java.time.LocalTime startTime) {

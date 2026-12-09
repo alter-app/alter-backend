@@ -5,6 +5,8 @@ import com.dreamteam.alter.adapter.inbound.common.dto.CursorPageRequest;
 import com.dreamteam.alter.adapter.inbound.common.dto.CursorPageRequestDto;
 import com.dreamteam.alter.adapter.inbound.general.posting.dto.PostingListFilterDto;
 import com.dreamteam.alter.adapter.outbound.posting.persistence.readonly.PostingListResponse;
+import com.dreamteam.alter.common.exception.CustomException;
+import com.dreamteam.alter.common.exception.ErrorCode;
 import com.dreamteam.alter.common.util.CursorUtil;
 import com.dreamteam.alter.domain.posting.port.outbound.PostingQueryRepository;
 import com.dreamteam.alter.domain.user.context.AppActor;
@@ -22,12 +24,15 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
@@ -124,5 +129,37 @@ class GetPostingsWithCursorTests {
         assertThat(result.page().cursor()).isNull();
         assertThat(result.page().totalCount()).isEqualTo(2);
         assertThat(result.data()).isEmpty();
+    }
+    @Test
+    @DisplayName("근무 시작·종료 시간 필터가 같은 시각이면 조회하지 않고 400으로 거부한다")
+    void rejectsTimeFilterWithSameStartAndEnd() {
+        // given
+        PostingListFilterDto filter = new PostingListFilterDto();
+        filter.setStartTime(LocalTime.of(9, 0));
+        filter.setEndTime(LocalTime.of(9, 0));
+
+        // when & then
+        assertThatThrownBy(() -> useCase.execute(new CursorPageRequestDto(null, 10), filter, actor()))
+            .isInstanceOf(CustomException.class)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.ILLEGAL_ARGUMENT);
+        then(postingQueryRepository).should(never()).getCountOfPostings(any());
+    }
+
+    @Test
+    @DisplayName("다음 날로 넘어가는 근무 시간 필터는 야간 시간대로 보고 그대로 조회한다")
+    void acceptsOvernightTimeFilter() {
+        // given
+        PostingListFilterDto filter = new PostingListFilterDto();
+        filter.setStartTime(LocalTime.of(21, 0));
+        filter.setEndTime(LocalTime.of(7, 0));
+        given(postingQueryRepository.getCountOfPostings(filter)).willReturn(0L);
+
+        // when
+        var result = useCase.execute(new CursorPageRequestDto(null, 10), filter, actor());
+
+        // then
+        assertThat(result.data()).isEmpty();
+        then(postingQueryRepository).should().getCountOfPostings(filter);
     }
 }
