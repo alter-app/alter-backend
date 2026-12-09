@@ -22,7 +22,7 @@ public class PostingListFilterDto {
     @Parameter(description = "시/군/구 (district)")
     private String district;
 
-    @Parameter(description = "읍/면/동 (town)")
+    @Parameter(description = "읍/면/동 (town) — 번호가 붙은 행정동(예: 역삼1동)이면 번호를 뺀 법정동(역삼동)으로 저장된 업장도 함께 찾는다")
     private String town;
 
     @Parameter(description = "업종 ID 목록 (businessTypeIds) — 다중 선택 시 OR 조건")
