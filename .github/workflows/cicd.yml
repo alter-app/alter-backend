@@ -119,6 +119,16 @@ jobs:
     needs: build
     environment: ${{ inputs.environment || github.ref_name }}
     steps:
+      # dev 서버는 공유기에서 해외 IP를 막고 있어 Tailscale 망을 거쳐 SSH한다.
+      - name: Connect to Tailscale (dev only)
+        if: (inputs.environment || github.ref_name) == 'dev'
+        uses: tailscale/github-action@v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: ${{ secrets.SERVER_HOST }}
+
       - name: SSH to Server and Deploy
         uses: appleboy/ssh-action@v1.2.2
         with:
