@@ -34,13 +34,13 @@ public class PostingListFilterDto {
     @Parameter(description = "최대 급여")
     private Integer maxPayAmount;
 
-    @Parameter(description = "근무 시작 시간 — 이 시각 이후에 시작하는 일정. endTime과 함께 보내면 일정이 두 시각 사이에 모두 들어가야 일치하며, endTime보다 늦으면 다음 날로 넘어가는 야간 시간대(예: 21:00~07:00)로 본다. endTime과 같으면 400")
+    @Parameter(description = "근무 시작 시간 — 혼자 보내면 이 시각 이후에 시작하는 일정과 시각만 비교해 일치. endTime과 함께 보내면 일정이 두 시각 사이에 모두 들어가야 일치하며, endTime보다 늦으면 다음 날로 넘어가는 야간 시간대(예: 21:00~07:00)로 본다. endTime과 같으면 400")
     private LocalTime startTime;
 
-    @Parameter(description = "근무 종료 시간 — 이 시각 이전에 끝나는 일정. 다음 날 끝나는 일정(예: 22:00~06:00)은 startTime과 함께 보낸 시간대가 다음 날로 넘어갈 때만 일치한다")
+    @Parameter(description = "근무 종료 시간 — 혼자 보내면 이 시각 이전에 끝나는 일정과 시각만 비교해 일치(다음 날 끝나는 22:00~06:00 일정도 06:00으로 비교). startTime과 함께 보내면 startTime 설명을 따른다")
     private LocalTime endTime;
 
-    @Parameter(description = "근무 요일 목록 — 선택 요일 중 하나와 시간 조건이 같은 일정에서 일치")
+    @Parameter(description = "근무 요일 목록 — 선택 요일 중 하나와 시간 조건이 같은 일정에서 일치. 다음 날로 넘어가는 일정도 시작 요일 기준")
     private List<DayOfWeek> workingDays;
 
     @Parameter(description = "급여순 정렬 여부")
