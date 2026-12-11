@@ -8,6 +8,7 @@ import com.dreamteam.alter.adapter.inbound.general.posting.dto.PostingMapListFil
 import com.dreamteam.alter.adapter.inbound.general.posting.dto.PostingMapMarkerFilterDto;
 import com.dreamteam.alter.adapter.outbound.posting.persistence.readonly.*;
 import com.dreamteam.alter.adapter.inbound.manager.posting.dto.ManagerPostingListFilterDto;
+import com.dreamteam.alter.common.util.RegionNameUtil;
 import com.dreamteam.alter.domain.posting.entity.*;
 import com.dreamteam.alter.domain.posting.port.outbound.PostingQueryRepository;
 import com.dreamteam.alter.domain.posting.type.PostingSortType;
@@ -526,7 +527,12 @@ public class PostingQueryRepositoryImpl implements PostingQueryRepository {
     }
 
     private BooleanExpression eqTown(QWorkspace qWorkspace, String town) {
-        return town != null ? qWorkspace.town.eq(town) : null;
+        if (town == null) {
+            return null;
+        }
+        // 필터는 행정동(역삼1동)인데 업장에는 법정동(역삼동)이 저장된 경우도 함께 찾는다
+        String legalDong = RegionNameUtil.toLegalDongName(town);
+        return legalDong.equals(town) ? qWorkspace.town.eq(town) : qWorkspace.town.in(town, legalDong);
     }
 
     private BooleanExpression businessTypeIn(QWorkspace qWorkspace, List<Long> businessTypeIds) {
